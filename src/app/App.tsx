@@ -119,7 +119,7 @@ function StatusBadge({ estado }: { estado: string }) {
 }
 
 function BranchBadge({ branch }: { branch: Branch }) {
-  return <Badge label={branch === "UIO" ? "Quito · UIO" : "Guayaquil · GYE"} color={branch === "UIO" ? "blue" : "green"} />;
+  return <Badge label={branch === "GYE" ? "Quito · UIO" : "Guayaquil · GYE"} color={branch === "UIO" ? "blue" : "green"} />;
 }
 
 function Btn({
@@ -395,9 +395,9 @@ function Sidebar({ current, onNav, activeBranch }: {
       <div className="mx-3 mt-3 px-3 py-2 bg-white/5 rounded border border-white/10">
         <div className="text-[10px] text-white/40 uppercase tracking-wider mb-1">Sucursal Activa</div>
         <div className="flex items-center gap-1.5">
-          <div className={`w-2 h-2 rounded-full ${activeBranch === "UIO" ? "bg-blue-400" : "bg-green-400"} shrink-0`} />
+          <div className={`w-2 h-2 rounded-full ${activeBranch === "UIO" ? "bg-green-400" : "bg-green-400"} shrink-0`} />
           <span className="text-white text-xs font-medium">
-            {activeBranch === "UIO" ? "Quito · UIO (GCS/LCS1)" : "Guayaquil · GYE (LCS2)"}
+            {activeBranch === "UIO" ? "Guayaquil · GYE (LCS2)" : ""}
           </span>
         </div>
       </div>
@@ -453,13 +453,9 @@ function Header({ activeBranch, onBranchSwitch, onLogout, userName }: {
         <span>Sistema de Gestión Distribuida</span>
       </div>
       <div className="flex items-center gap-3">
-        <button
-          onClick={onBranchSwitch}
-          className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#1a3a6b]/20 text-xs font-medium text-[#1a3a6b] hover:bg-[#e8edf5] transition-all cursor-pointer">
-          <div className={`w-2 h-2 rounded-full ${activeBranch === "UIO" ? "bg-blue-500" : "bg-green-500"}`} />
-          {activeBranch === "UIO" ? "Quito" : "Guayaquil"}
-          <ChevronDown size={12} />
-        </button>
+        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#1a3a6b]/20 text-xs font-medium text-[#1a3a6b]">
+        <div className="w-2 h-2 rounded-full bg-green-500" /> Guayaquil
+    </div>
         <button className="relative p-1.5 rounded hover:bg-gray-100 transition-colors cursor-pointer">
           <Bell size={16} className="text-gray-500" />
           <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-red-500 rounded-full" />
@@ -595,8 +591,8 @@ function LoginScreen({ onLogin }: { onLogin: (user: string) => void }) {
 }
 
 // ── DASHBOARD ──────────────────────────────────────────────────────────────
-function Dashboard({ activeBranch, clientes, vehiculosCount, repartidores, envios, sucursales }: {
-  activeBranch: Branch;
+function Dashboard({ clientes, vehiculosCount, repartidores, envios, sucursales }: {
+  //activeBranch: Branch;
   clientes: Cliente[]; vehiculosCount: number; repartidores: Repartidor[];
   envios: Envio[]; sucursales: Sucursal[];
 }) {
@@ -623,7 +619,7 @@ function Dashboard({ activeBranch, clientes, vehiculosCount, repartidores, envio
       <div>
         <h2 className="text-lg font-semibold text-[#0f2447]">Dashboard</h2>
         <p className="text-xs text-gray-500 mt-0.5">
-          Resumen operativo · Sucursal activa: <span className="font-semibold text-[#2563eb]">{activeBranch === "UIO" ? "Quito (GCS/LCS1)" : "Guayaquil (LCS2)"}</span>
+          Resumen operativo · Sucursal activa: <span className="font-semibold text-[#2563eb]">{"GYE"}</span>
         </p>
       </div>
 
@@ -1431,7 +1427,7 @@ function RepartidoresScreen({ data, setData }: { data: Repartidor[]; setData: (d
         {(["GYE"] as const).map(b => (
           <FilterBtn 
             key={b} 
-            label="Guayaquil"
+            label="Guayaquil · GYE"
             active={filter === b} 
             onClick={() => { setFilter(b); setPage(1); }} />
         ))}
@@ -1831,13 +1827,12 @@ export default function App() {
   const [envios, setEnvios] = useState<Envio[]>([]);
 
   useEffect(() => {
-      cargarClientes();
-      cargarEnvios();
-      cargarRepartidores();
-      cargarSucursales();
-      cargarVehiculosTecnicos();
+    cargarClientes();
+    cargarEnvios();
+    cargarRepartidores();
+    cargarSucursales();
+    cargarVehiculosTecnicos();
   }, []);
-
 
 
   async function cargarClientes() {
@@ -1940,7 +1935,7 @@ export default function App() {
         <main className="flex-1 overflow-y-auto p-5">
           {screen === "dashboard" && (
             <Dashboard 
-              activeBranch={activeBranch} 
+              //activeBranch={activeBranch} 
               clientes={clientes} 
               vehiculosCount={vehiculosTec.length} // <-- Cambiado para pasar el contador de vehículos técnicos
               repartidores={repartidores} 
