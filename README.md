@@ -5,6 +5,10 @@ operación en dos nodos: **Quito (UIO)** y **Guayaquil (GYE)**. La aplicación p
 clientes, sucursales, vehículos técnicos, repartidores y envíos, y demuestra sobre un caso real
 las técnicas de **replicación y fragmentación** de una base de datos distribuida.
 
+> **Rama `GYE`** · Configuración funcional del nodo Guayaquil. La API (`server.js`) apunta a la
+> base de datos `Guayaquil` y opera sobre las tablas fragmentadas (`Envio_GYE`, `Repartidor_GYE`,
+> `Vehiculo_Tecnico_GYE`).
+
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
