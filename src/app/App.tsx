@@ -10,6 +10,8 @@ import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
   LineChart, Line, PieChart, Pie, Cell, Legend, AreaChart, Area
 } from "recharts";
+
+//Importamos las funciones que vamos a utilizar en la API
 import {
     obtenerClientes,
     crearCliente,
@@ -45,10 +47,17 @@ import {
     eliminarVehiculoTecnico
 } from "./services/vehiculosTecnicosService";
 
+import {
+    obtenerVehiculosIdentificacion,
+    crearVehiculoIdentificacion,
+    actualizarVehiculoIdentificacion,
+    eliminarVehiculoIdentificacion
+} from "./services/vehiculosIdentificacionService";
+
 // ── Types ──────────────────────────────────────────────────────────────────
 type Screen =
   | "login" | "dashboard" | "clientes" | "sucursales"
-  | "vehiculos-tec" | "repartidores" | "envios" | "reportes";
+  | "vehiculos-id" | "vehiculos-tec" | "repartidores" | "envios" | "reportes";
 
 type Branch = "UIO" | "GYE";
 
@@ -56,11 +65,18 @@ interface Cliente {
   cedula: string; nombres: string; apellidos: string;
   calle:string; ciudad: string; provincia: string; telefono: string; contacto: string;
 }
+
 interface Sucursal {
     codigo_iata: string;
     ciudad: string;
 }
+
+interface VehiculoId {
+    placa: string;
+    marca: string;
+}
 interface VehiculoTec { placa: string; anio: number; capacidad: string; codigo_iata: Branch; }
+
 interface Repartidor {
   codigo: string; cedula: string; nombres: string; apellidos: string;
   fecha_nac: string; direccion: string; ciudad: string; provincia: string;
@@ -71,8 +87,6 @@ interface Envio {
   destino: string; cedula_cliente: string; placa: string; codigo_unico: string;
   codigo_iata: Branch;
 }
-
-
 
 // ── Charts data ────────────────────────────────────────────────────────────
 const enviosMonthly = [
@@ -119,7 +133,7 @@ function StatusBadge({ estado }: { estado: string }) {
 }
 
 function BranchBadge({ branch }: { branch: Branch }) {
-  return <Badge label={branch === "GYE" ? "Quito · UIO" : "Guayaquil · GYE"} color={branch === "UIO" ? "blue" : "green"} />;
+  return <Badge label={branch === "UIO" ? "Quito · UIO" : "Guayaquil · GYE"} color={branch === "UIO" ? "blue" : "green"} />;
 }
 
 function Btn({
@@ -147,42 +161,20 @@ function Btn({
   );
 }
 
-function Input({
-  label,
-  value,
-  onChange,
-  type = "text",
-  placeholder,
-  required,
-  disabled = false
-}: {
-  label: string;
-  value: string;
-  onChange: (v: string) => void;
-  type?: string;
-  placeholder?: string;
-  required?: boolean;
-  disabled?: boolean;
+function Input({ label, value, onChange, type = "text", placeholder, required }: {
+  label: string; value: string; onChange: (v: string) => void;
+  type?: string; placeholder?: string; required?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-1">
       <label className="text-xs font-semibold text-[#1a3a6b] uppercase tracking-wide">
-        {label}
-        {required && <span className="text-red-500 ml-0.5">*</span>}
+        {label}{required && <span className="text-red-500 ml-0.5">*</span>}
       </label>
-
       <input
-        type={type}
-        value={value}
+        type={type} value={value}
         onChange={e => onChange(e.target.value)}
         placeholder={placeholder}
-        disabled={disabled}
-        className={`w-full border border-[#1a3a6b]/20 rounded px-3 py-2 text-sm transition-all placeholder:text-gray-400
-          ${
-            disabled
-              ? "bg-gray-200 cursor-not-allowed"
-              : "bg-[#f5f7fb] focus:outline-none focus:ring-2 focus:ring-[#2563eb] focus:border-transparent"
-          }`}
+        className="w-full border border-[#1a3a6b]/20 rounded px-3 py-2 text-sm bg-[#f5f7fb] focus:outline-none focus:ring-2 focus:ring-[#2563eb] focus:border-transparent transition-all placeholder:text-gray-400"
       />
     </div>
   );
@@ -366,6 +358,7 @@ const NAV_ITEMS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard, section: null },
   { id: "clientes", label: "Clientes", icon: Users, section: "Replicación" },
   { id: "sucursales", label: "Sucursales", icon: Building2, section: "Replicación" },
+  { id: "vehiculos-id", label: "Vehículo Identificación", icon: Truck, section: "Frag. Vertical" },
   { id: "vehiculos-tec", label: "Vehículo Técnico", icon: Wrench, section: "Frag. Mixta" },
   { id: "repartidores", label: "Repartidores", icon: UserCheck, section: "Frag. Horizontal" },
   { id: "envios", label: "Envíos", icon: Package, section: "Frag. Derivada" },
@@ -395,9 +388,9 @@ function Sidebar({ current, onNav, activeBranch }: {
       <div className="mx-3 mt-3 px-3 py-2 bg-white/5 rounded border border-white/10">
         <div className="text-[10px] text-white/40 uppercase tracking-wider mb-1">Sucursal Activa</div>
         <div className="flex items-center gap-1.5">
-          <div className={`w-2 h-2 rounded-full ${activeBranch === "UIO" ? "bg-green-400" : "bg-green-400"} shrink-0`} />
+          <div className={`w-2 h-2 rounded-full ${activeBranch === "UIO" ? "bg-blue-400" : "bg-green-400"} shrink-0`} />
           <span className="text-white text-xs font-medium">
-            {activeBranch === "UIO" ? "Guayaquil · GYE (LCS2)" : ""}
+            {activeBranch === "UIO" ? "Quito · UIO (GCS/LCS1)" : "Guayaquil · GYE (LCS2)"}
           </span>
         </div>
       </div>
@@ -453,9 +446,13 @@ function Header({ activeBranch, onBranchSwitch, onLogout, userName }: {
         <span>Sistema de Gestión Distribuida</span>
       </div>
       <div className="flex items-center gap-3">
-        <div className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#1a3a6b]/20 text-xs font-medium text-[#1a3a6b]">
-        <div className="w-2 h-2 rounded-full bg-green-500" /> Guayaquil
-    </div>
+        <button
+          onClick={onBranchSwitch}
+          className="flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#1a3a6b]/20 text-xs font-medium text-[#1a3a6b] hover:bg-[#e8edf5] transition-all cursor-pointer">
+          <div className={`w-2 h-2 rounded-full ${activeBranch === "UIO" ? "bg-blue-500" : "bg-green-500"}`} />
+          {activeBranch === "UIO" ? "Quito" : "Guayaquil"}
+          <ChevronDown size={12} />
+        </button>
         <button className="relative p-1.5 rounded hover:bg-gray-100 transition-colors cursor-pointer">
           <Bell size={16} className="text-gray-500" />
           <span className="absolute top-0.5 right-0.5 w-2 h-2 bg-red-500 rounded-full" />
@@ -591,14 +588,14 @@ function LoginScreen({ onLogin }: { onLogin: (user: string) => void }) {
 }
 
 // ── DASHBOARD ──────────────────────────────────────────────────────────────
-function Dashboard({ clientes, vehiculosCount, repartidores, envios, sucursales }: {
-  //activeBranch: Branch;
-  clientes: Cliente[]; vehiculosCount: number; repartidores: Repartidor[];
+function Dashboard({ activeBranch, clientes, vehiculos, repartidores, envios, sucursales }: {
+  activeBranch: Branch;
+  clientes: Cliente[]; vehiculos: VehiculoId[]; repartidores: Repartidor[];
   envios: Envio[]; sucursales: Sucursal[];
 }) {
   const stats = [
     { label: "Clientes", value: clientes.length, icon: Users, color: "blue", delta: "+12%" },
-    { label: "Vehículos", value: vehiculosCount, icon: Wrench, color: "indigo", delta: "+3%" },
+    { label: "Vehículos", value: vehiculos.length, icon: Truck, color: "indigo", delta: "+3%" },
     { label: "Repartidores", value: repartidores.length, icon: UserCheck, color: "violet", delta: "+8%" },
     { label: "Envíos", value: envios.length, icon: Package, color: "emerald", delta: "+24%" },
     { label: "Sucursales", value: sucursales.length, icon: Building2, color: "amber", delta: "estable" },
@@ -619,7 +616,7 @@ function Dashboard({ clientes, vehiculosCount, repartidores, envios, sucursales 
       <div>
         <h2 className="text-lg font-semibold text-[#0f2447]">Dashboard</h2>
         <p className="text-xs text-gray-500 mt-0.5">
-          Resumen operativo · Sucursal activa: <span className="font-semibold text-[#2563eb]">{"GYE"}</span>
+          Resumen operativo · Sucursal activa: <span className="font-semibold text-[#2563eb]">{activeBranch === "UIO" ? "Quito (GCS/LCS1)" : "Guayaquil (LCS2)"}</span>
         </p>
       </div>
 
@@ -770,7 +767,6 @@ function ClientesScreen({ data, setData }: {
 
   const openNew = () => { setForm({ cedula: "", nombres: "", apellidos: "",calle: "", ciudad: "", provincia: "", telefono: "", contacto: "" }); setModal("new"); };
   const openEdit = (c: Cliente) => { setForm({ ...c }); setModal("edit"); };
-  //Cambio aqui
   const save = async () => {
       if (!form.cedula || !form.nombres) {
           alert("Complete los campos obligatorios.");
@@ -790,14 +786,12 @@ function ClientesScreen({ data, setData }: {
           alert("Ocurrió un error al guardar el cliente.");
       }
   };
-
-  //Se añadio
   const remove = async (cedula: string) => {
     await eliminarCliente(cedula);
     const datos = await obtenerClientes();
     setData(datos);
     setConfirmId(null);
-};
+  };
 
   return (
     <div>
@@ -862,11 +856,10 @@ function ClientesScreen({ data, setData }: {
           footer={<><Btn variant="ghost" onClick={() => setModal("")}>Cancelar</Btn><Btn variant="save" icon={<Check size={14} />} onClick={save}>Guardar</Btn></>}
         >
           <div className="grid grid-cols-2 gap-3">
-            <Input label="Cédula" value={form.cedula} onChange={v => setForm({ ...form, cedula: v })} required/>
+            <Input label="Cédula" value={form.cedula} onChange={v => setForm({ ...form, cedula: v })} required disabled={modal === "edit"} /> 
             <Input label="Teléfono" value={form.telefono} onChange={v => setForm({ ...form, telefono: v })} />
             <Input label="Nombres" value={form.nombres} onChange={v => setForm({ ...form, nombres: v })} required />
             <Input label="Apellidos" value={form.apellidos} onChange={v => setForm({ ...form, apellidos: v })} required />
-            <Input label="Calle" value={form.calle} onChange={v => setForm({ ...form, calle: v })}/>
             <Input label="Ciudad" value={form.ciudad} onChange={v => setForm({ ...form, ciudad: v })} />
             <Input label="Provincia" value={form.provincia} onChange={v => setForm({ ...form, provincia: v })} />
             <div className="col-span-2">
@@ -894,77 +887,49 @@ function SucursalesScreen({ data, setData }: { data: Sucursal[]; setData: (d: Su
   const [form, setForm] = useState<Sucursal>({
     codigo_iata: "",
     ciudad: ""
-});
-
+  });
    const openNew = () => {
     setForm({
         codigo_iata: "",
         ciudad: ""
     });
-
     setModal("new");
-};
+  };
   const openEdit = (s: Sucursal) => { setForm({ ...s }); setModal("edit"); };
   const save = async () => {
-
     if (!form.codigo_iata || !form.ciudad) return;
-
     try {
-
         if (modal === "new") {
-
             await crearSucursal({
                 codigo: form.codigo_iata,
                 ciudad: form.ciudad
             });
-
         } else {
-
             await actualizarSucursal({
                 codigo: form.codigo_iata,
                 ciudad: form.ciudad
             });
-
         }
-
         const datos = await obtenerSucursales();
-
         setData(datos);
-
         setModal("");
-
     } catch (error) {
-
         console.error(error);
-
         alert("Ocurrió un error al guardar la sucursal.");
-
     }
+  };
 
-};
-
- const remove = async (codigo_iata: string) => {
-
+  const remove = async (codigo_iata: string) => {
     try {
-
         await eliminarSucursal(codigo_iata);
-
         const datos = await obtenerSucursales();
-
         setData(datos);
-
         setConfirmId(null);
-
     } catch (error) {
-
         console.error(error);
-
         alert("Ocurrió un error al eliminar la sucursal.");
-
     }
-
-};
-
+  };
   return (
     <div>
         <Breadcrumb items={["Inicio", "Replicación", "Sucursales"]} />
@@ -972,231 +937,218 @@ function SucursalesScreen({ data, setData }: { data: Sucursal[]; setData: (d: Su
         <PageHeader
             title="Gestión de Sucursales"
             subtitle="Tabla replicada en ambos nodos"
-            actions={
-                <>
-                    <Btn
-                        variant="save"
-                        icon={<Plus size={14} />}
-                        onClick={openNew}
-                    >
+            actions={ <>
+                    <Btn variant="save" icon={<Plus size={14} />} onClick={openNew} >
                         Nueva Sucursal
                     </Btn>
                 </>
             }
         />
-
         <div className="bg-white rounded-lg border border-[#1a3a6b]/10 shadow-sm">
-
             <TableWrap>
-
                 <thead>
-
                     <tr>
-
                         <Th>Código IATA</Th>
-
                         <Th>Ciudad</Th>
-
                         <Th>Rol DB</Th>
-
                         <Th>Acciones</Th>
-
                     </tr>
-
                 </thead>
-
                 <tbody>
-
                     {data.map((s, i) => (
-
                         <tr
                             key={s.codigo_iata}
-                            className={`hover:bg-[#f5f7fb] transition-colors ${i % 2 === 0 ? "" : "bg-gray-50/50"}`}
-                        >
-
+                            className={`hover:bg-[#f5f7fb] transition-colors ${i % 2 === 0 ? "" : "bg-gray-50/50"}`}>
                             <Td>
-
                                 <span className="font-mono font-bold text-[#1a3a6b] text-sm">
-
                                     {s.codigo_iata}
-
                                 </span>
-
                             </Td>
-
                             <Td>
-
                                 <div className="flex items-center gap-1.5">
-
-                                    <MapPin
-                                        size={13}
-                                        className="text-[#2563eb]"
-                                    />
-
-                                    <span className="font-medium">
-
-                                        {s.ciudad}
-
+                                    <MapPin size={13} className="text-[#2563eb]" />
+                                    <span className="font-medium"> {s.ciudad}
                                     </span>
-
                                 </div>
-
                             </Td>
-
                             <Td>
-
-                                {s.codigo_iata === "UIO"
-
-                                    ?
-
+                                {s.codigo_iata === "UIO" ?
                                     <div className="flex gap-1">
-
                                         <Badge label="GCS" color="blue" />
-
                                         <Badge label="LCS1" color="gray" />
-
                                     </div>
-
                                     :
-
-                                    <Badge label="LCS2" color="green" />
-
-                                }
-
+                                    <Badge label="LCS2" color="green" /> }
                             </Td>
-
                             <Td>
-
                                 <div className="flex gap-1">
-
                                     <Btn
                                         size="sm"
                                         variant="edit"
                                         icon={<Edit2 size={11} />}
-                                        onClick={() => openEdit(s)}
-                                    >
+                                        onClick={() => openEdit(s)} >
                                         Editar
                                     </Btn>
-
                                     <Btn
                                         size="sm"
                                         variant="danger"
                                         icon={<Trash2 size={11} />}
-                                        onClick={() => setConfirmId(s.codigo_iata)}
-                                    >
+                                        onClick={() => setConfirmId(s.codigo_iata)} >
                                         Eliminar
                                     </Btn>
-
                                 </div>
-
                             </Td>
-
                         </tr>
-
                     ))}
-
                 </tbody>
-
             </TableWrap>
-
         </div>
-
         {(modal === "new" || modal === "edit") && (
-
             <Modal
-
                 title={modal === "new"
                     ? "Nueva Sucursal"
                     : "Editar Sucursal"}
-
                 onClose={() => setModal("")}
-
                 footer={
                     <>
-
                         <Btn
                             variant="ghost"
-                            onClick={() => setModal("")}
-                        >
+                            onClick={() => setModal("")} >
                             Cancelar
                         </Btn>
-
                         <Btn
                             variant="save"
                             icon={<Check size={14} />}
-                            onClick={save}
-                        >
+                            onClick={save}  >
                             Guardar
                         </Btn>
-
                     </>
                 }
-
             >
-
                 <div className="grid grid-cols-2 gap-3">
-
-                <Input
-    label="Código IATA"
-    value={form.codigo_iata}
-    onChange={v =>
-        setForm({
-            ...form,
-            codigo_iata: v
-        })
-    }
-    disabled={modal === "edit"}
-    required
-/>
-
-                    <Input
-                        label="Ciudad"
-                        value={form.ciudad}
-                        onChange={v =>
-                            setForm({
-                                ...form,
-                                ciudad: v
-                            })
-                        }
-                        required
-                    />
-
+                <Input label="Código IATA" value={form.codigo_iata} onChange={v => setForm({ ...form,  codigo_iata: v }) } disabled={modal === "edit"} required />
+                <Input label="Ciudad" value={form.ciudad} onChange={v => setForm({ ...form, ciudad: v}) }required/>
                 </div>
-
             </Modal>
-
         )}
-
         {confirmId && (
-
-            <ConfirmDialog
-
-                message={`¿Eliminar la sucursal ${confirmId}?`}
-
-                onConfirm={() => remove(confirmId)}
-
-                onCancel={() => setConfirmId(null)}
-
-            />
-
+            <ConfirmDialog message={`¿Eliminar la sucursal ${confirmId}?`} onConfirm={() => remove(confirmId)} onCancel={() => setConfirmId(null)}/>
         )}
-
     </div>
 );
 }
 
-// ── VEHICULOS ID ───────────────────────────────────────────────────────────
 
-// ── VEHICULOS TEC ──────────────────────────────────────────────────────────
-function VehiculosTecScreen({ data, setData }: { data: VehiculoTec[]; setData: (d: VehiculoTec[]) => void; activeBranch: Branch }) {
-  const [filter, setFilter] = useState<"ALL" | Branch>("GYE");
+// ── VEHICULOS ID ───────────────────────────────────────────────────────────
+function VehiculosIdScreen({ data, setData }: { data: VehiculoId[]; setData: (d: VehiculoId[]) => void }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState<"" | "new" | "edit">("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const [form, setForm] = useState<VehiculoTec>({ placa: "", anio: 2020, capacidad: "", codigo_iata: "UIO" });
+  const [form, setForm] = useState<VehiculoId>({ placa: "", marca: "" });
   const PER_PAGE = 6;
-  useEffect(() => { setFilter("GYE"); setPage(1); }, ["GYE"]);
+
+  const filtered = useMemo(() => data.filter(v =>
+    [v.placa, v.marca].some(f => f.toLowerCase().includes(search.toLowerCase()))
+  ), [data, search]);
+
+  const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
+  const openNew = () => { setForm({ placa: "", marca: "" }); setModal("new"); };
+  const openEdit = (v: VehiculoId) => { setForm({ ...v }); setModal("edit"); };
+
+  const save = async () => {
+    if (!form.placa || !form.marca) return;
+    try {
+      if (modal === "new") {
+        await crearVehiculoIdentificacion({ placa: form.placa, marca: form.marca });
+      } else {
+        await actualizarVehiculoIdentificacion({ placa: form.placa, marca: form.marca });
+      }
+      const datos = await obtenerVehiculosIdentificacion();
+      setData(datos);
+      setModal("");
+    } catch (error) {
+      console.error(error);
+      alert("Ocurrió un error al guardar el vehículo.");
+    }
+  };
+
+  const remove = async (placa: string) => {
+    try {
+      await eliminarVehiculoIdentificacion(placa);
+      const datos = await obtenerVehiculosIdentificacion();
+      setData(datos);
+      setConfirmId(null);
+    } catch (error) {
+      console.error(error);
+      alert("Ocurrió un error al eliminar el vehículo.");
+    }
+  };
+
+  return (
+    <div>
+      <Breadcrumb items={["Inicio", "Fragmentación Vertical", "Vehículo Identificación"]} />
+      <PageHeader
+        title="Vehículo — Identificación"
+        subtitle="Fragmento vertical: Placa, Marca (compartido entre nodos)"
+        actions={
+          <>
+            <SearchBar value={search} onChange={v => { setSearch(v); setPage(1); }} placeholder="Buscar vehículo..." />
+            <Btn variant="save" icon={<Plus size={14} />} onClick={openNew}>Nuevo Vehículo</Btn>
+          </>
+        }
+      />
+      <div className="bg-white rounded-lg border border-[#1a3a6b]/10 shadow-sm">
+        <div className="px-4 py-2.5 border-b border-gray-50 flex items-center gap-2 text-xs text-gray-500">
+          <Badge label="Frag. Vertical" color="blue" />
+          <span className="text-gray-300">|</span>
+          <span>{filtered.length} vehículos registrados</span>
+        </div>
+        <TableWrap>
+          <thead><tr><Th>Placa</Th><Th>Marca</Th><Th>Acciones</Th></tr></thead>
+          <tbody>
+            {paged.map((v, i) => (
+              <tr key={v.placa} className={`hover:bg-[#f5f7fb] transition-colors ${i % 2 === 0 ? "" : "bg-gray-50/50"}`}>
+                <Td><span className="font-mono font-semibold text-[#1a3a6b]">{v.placa}</span></Td>
+                <Td><div className="flex items-center gap-1.5"><Truck size={13} className="text-gray-400" /><span className="font-medium">{v.marca}</span></div></Td>
+                <Td>
+                  <div className="flex gap-1">
+                    <Btn size="sm" variant="edit" icon={<Edit2 size={11} />} onClick={() => openEdit(v)}>Editar</Btn>
+                    <Btn size="sm" variant="danger" icon={<Trash2 size={11} />} onClick={() => setConfirmId(v.placa)}>Eliminar</Btn>
+                  </div>
+                </Td>
+              </tr>
+            ))}
+            {paged.length === 0 && <tr><td colSpan={3} className="text-center py-8 text-sm text-gray-400">Sin resultados</td></tr>}
+          </tbody>
+        </TableWrap>
+        <div className="px-4 pb-3"><Pagination page={page} total={filtered.length} perPage={PER_PAGE} onChange={setPage} /></div>
+      </div>
+
+      {(modal === "new" || modal === "edit") && (
+        <Modal title={modal === "new" ? "Nuevo Vehículo" : "Editar Vehículo"} onClose={() => setModal("")}
+          footer={<><Btn variant="ghost" onClick={() => setModal("")}>Cancelar</Btn><Btn variant="save" icon={<Check size={14} />} onClick={save}>Guardar</Btn></>}>
+          <div className="grid grid-cols-2 gap-3">
+            <Input label="Placa" value={form.placa} onChange={v => setForm({ ...form, placa: v })} required disabled={modal === "edit"} />
+            <Input label="Marca" value={form.marca} onChange={v => setForm({ ...form, marca: v })} required />
+          </div>
+        </Modal>
+      )}
+      {confirmId && <ConfirmDialog message={`¿Eliminar el vehículo ${confirmId}?`} onConfirm={() => remove(confirmId)} onCancel={() => setConfirmId(null)} />}
+    </div>
+  );
+}
+
+// ── VEHICULOS TEC ──────────────────────────────────────────────────────────
+function VehiculosTecScreen({ data, setData }: { data: VehiculoTec[]; setData: (d: VehiculoTec[]) => void; activeBranch: Branch }) {
+  const [filter, setFilter] = useState<"ALL" | Branch>("ALL");
+  const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [modal, setModal] = useState<"" | "new" | "edit">("");
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  const [form, setForm] = useState<VehiculoTec>({ placa: "", anio: 2022, capacidad: "", codigo_iata: "UIO" });
+  const PER_PAGE = 6;
+  useEffect(() => { setFilter("ALL"); setPage(1); }, ["ALL"]);
 
   const filtered = useMemo(() => data
     .filter(v => filter === "ALL" || v.codigo_iata === filter)
@@ -1206,10 +1158,8 @@ function VehiculosTecScreen({ data, setData }: { data: VehiculoTec[]; setData: (
   const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
   const openNew = () => { setForm({ placa: "", anio: 2022, capacidad: "", codigo_iata: filter === "ALL" ? "UIO" : filter }); setModal("new"); };
   const openEdit = (v: VehiculoTec) => { setForm({ ...v }); setModal("edit"); };
-const save = async () => {
-
+  const save = async () => {
     if (!form.placa) return;
-
     const vehiculoApi = {
     placa: form.placa,
     anioFabricacion: form.anio,
@@ -1229,26 +1179,25 @@ const save = async () => {
                 capacidad: String(v.capacidadCarga),
                 codigo_iata: v.codigoIata
             }));
-setData(vehiculos);
+        setData(vehiculos);
             setModal("");
         } catch (error) {
             console.error(error);
             alert("Ocurrió un error al guardar el vehículo.");
         }
-    };
+  };
 
     const remove = async (placa: string) => {
         try {
             await eliminarVehiculoTecnico(placa);
             const datos = await obtenerVehiculosTecnicos();
-
             const vehiculos = datos.map((v: any) => ({
                 placa: v.placa,
                 anio: v.anioFabricacion,
                 capacidad: String(v.capacidadCarga),
                 codigo_iata: v.codigoIata
             }));
-setData(vehiculos);
+        setData(vehiculos);
             setData(vehiculos);
             setConfirmId(null);
         } catch (error) {
@@ -1272,14 +1221,10 @@ setData(vehiculos);
       />
 
       <div className="flex items-center gap-2 mb-3">
-        {(["GYE"] as const).map(b => (
-        <FilterBtn 
-          key={b} 
-          label="Guayaquil · GYE"
-          active={filter === b} 
-          onClick={() => { setFilter(b); setPage(1); }} 
-        />
-      ))}
+        {(["ALL", "UIO", "GYE"] as const).map(b => (
+          <FilterBtn key={b} label={b === "ALL" ? "Todos" : b === "UIO" ? "Quito · UIO" : "Guayaquil · GYE"}
+            active={filter === b} onClick={() => { setFilter(b); setPage(1); }} />
+        ))}
         <span className="ml-auto text-xs text-gray-400">{filtered.length} registros</span>
       </div>
 
@@ -1316,7 +1261,7 @@ setData(vehiculos);
             <Input label="Año Fabricación" type="number" value={String(form.anio)} onChange={v => setForm({ ...form, anio: parseInt(v) || 2020 })} required />
             <Input label="Capacidad Carga" value={form.capacidad} onChange={v => setForm({ ...form, capacidad: v })} placeholder="ej. 2.5 Ton" />
             <Select label="Sucursal (IATA)" value={form.codigo_iata} onChange={v => setForm({ ...form, codigo_iata: v as Branch })}
-              options={[{ value: "GYE", label: "Guayaquil (GYE)" }]} required />
+              options={[{ value: "UIO", label: "Quito (UIO)" }, { value: "GYE", label: "Guayaquil (GYE)" }]} required />
           </div>
         </Modal>
       )}
@@ -1327,12 +1272,12 @@ setData(vehiculos);
 
 // ── REPARTIDORES ───────────────────────────────────────────────────────────
 function RepartidoresScreen({ data, setData }: { data: Repartidor[]; setData: (d: Repartidor[]) => void; activeBranch: Branch }) {
-  const [filter, setFilter] = useState<"ALL" | Branch>("GYE");
+  const [filter, setFilter] = useState<"ALL" | Branch>("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState<"" | "new" | "edit">("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  useEffect(() => { setFilter("GYE"); setPage(1); }, ["GYE"]);
+  useEffect(() => { setFilter("ALL"); setPage(1); }, ["ALL"]);
   const [form, setForm] = useState<Repartidor>({ codigo: "", cedula: "", nombres: "", apellidos: "", fecha_nac: "", direccion: "", ciudad: "", provincia: "", telefono: "", codigo_iata: "UIO" });
   const PER_PAGE = 5;
 
@@ -1408,7 +1353,6 @@ function RepartidoresScreen({ data, setData }: { data: Repartidor[]; setData: (d
           alert("Ocurrió un error al eliminar el repartidor.");
       }
   };
-
   return (
     <div>
       <Breadcrumb items={["Inicio", "Fragmentación Horizontal Primaria", "Repartidores"]} />
@@ -1423,16 +1367,15 @@ function RepartidoresScreen({ data, setData }: { data: Repartidor[]; setData: (d
           </>
         }
       />
+
       <div className="flex items-center gap-2 mb-3">
-        {(["GYE"] as const).map(b => (
-          <FilterBtn 
-            key={b} 
-            label="Guayaquil · GYE"
-            active={filter === b} 
-            onClick={() => { setFilter(b); setPage(1); }} />
+        {(["ALL", "UIO", "GYE"] as const).map(b => (
+          <FilterBtn key={b} label={b === "ALL" ? "Todos" : b === "UIO" ? "Quito · UIO" : "Guayaquil · GYE"}
+            active={filter === b} onClick={() => { setFilter(b); setPage(1); }} />
         ))}
         <span className="ml-auto text-xs text-gray-400">{filtered.length} registros</span>
       </div>
+
       <div className="bg-white rounded-lg border border-[#1a3a6b]/10 shadow-sm">
         <TableWrap>
           <thead>
@@ -1481,7 +1424,7 @@ function RepartidoresScreen({ data, setData }: { data: Repartidor[]; setData: (d
             <Input label="Provincia" value={form.provincia} onChange={v => setForm({ ...form, provincia: v })} />
             <Select label="Sucursal (Fragmento)" value={form.codigo_iata}
               onChange={v => setForm({ ...form, codigo_iata: v as Branch })}
-              options={[{ value: "GYE", label: "Guayaquil — Repartidor_GYE" }]} required />
+              options={[{ value: "UIO", label: "Quito — Repartidor_UIO" }, { value: "GYE", label: "Guayaquil — Repartidor_GYE" }]} required />
           </div>
         </Modal>
       )}
@@ -1493,30 +1436,30 @@ function RepartidoresScreen({ data, setData }: { data: Repartidor[]; setData: (d
 // ── ENVIOS ─────────────────────────────────────────────────────────────────
 const ESTADOS = ["Pendiente", "En Tránsito", "Entregado", "Cancelado"];
 
-function EnviosScreen({ data, setData, clientes, vehiculosTec, repartidores }: {
+function EnviosScreen({ data, setData, clientes, vehiculos, repartidores }: {
   data: Envio[]; setData: (d: Envio[]) => void;
-  clientes: Cliente[]; vehiculosTec: VehiculoTec[]; repartidores: Repartidor[];
+  clientes: Cliente[]; vehiculos: VehiculoId[]; repartidores: Repartidor[];
   activeBranch: Branch;
 }) {
-  const [filter, setFilter] = useState<"GYE" | Branch>("GYE");
+  const [filter, setFilter] = useState<"ALL" | Branch>("ALL");
   const [estadoFilter, setEstadoFilter] = useState("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [modal, setModal] = useState<"" | "new" | "edit">("");
   const [confirmId, setConfirmId] = useState<string | null>(null);
-  const blank: Envio = { codigo_paquete: "", fecha_recepcion: "", estado: "Pendiente", destino: "", cedula_cliente: "", placa: "", codigo_unico: "", codigo_iata: "GYE" };
+  const blank: Envio = { codigo_paquete: "", fecha_recepcion: "", estado: "Pendiente", destino: "", cedula_cliente: "", placa: "", codigo_unico: "", codigo_iata: "UIO" };
   const [form, setForm] = useState<Envio>(blank);
   const PER_PAGE = 5;
-  useEffect(() => { setFilter("GYE"); setPage(1); }, ["GYE"]);
+  useEffect(() => { setFilter("ALL"); setPage(1); }, ["ALL"]);
 
   const filtered = useMemo(() => data
-    .filter(e => filter === "GYE" || e.codigo_iata === filter)
+    .filter(e => filter === "ALL" || e.codigo_iata === filter)
     .filter(e => estadoFilter === "ALL" || e.estado === estadoFilter)
     .filter(e => [e.codigo_paquete, e.destino, e.cedula_cliente].some(f => f.toLowerCase().includes(search.toLowerCase())))
   , [data, filter, estadoFilter, search]);
 
   const paged = filtered.slice((page - 1) * PER_PAGE, page * PER_PAGE);
-  const openNew = () => { setForm({ ...blank, codigo_iata: filter === "GYE" ? "UIO" : filter }); setModal("new"); };
+  const openNew = () => { setForm({ ...blank, codigo_iata: filter === "ALL" ? "UIO" : filter }); setModal("new"); };
   const openEdit = (e: Envio) => { setForm({ ...e }); setModal("edit"); };
   const save = async () => {
       if (!form.codigo_paquete) return;
@@ -1575,7 +1518,7 @@ function EnviosScreen({ data, setData, clientes, vehiculosTec, repartidores }: {
         console.error(error);
         alert("Ocurrió un error al eliminar el envío.");
     }
-};
+  };
 
   const clienteNombre = (cedula: string) => {
     const c = clientes.find(x => x.cedula === cedula);
@@ -1596,16 +1539,13 @@ function EnviosScreen({ data, setData, clientes, vehiculosTec, repartidores }: {
           </>
         }
       />
+
       <div className="flex flex-wrap items-center gap-2 mb-3">
-        {(["GYE"] as const).map(b => (
-          <FilterBtn 
-            key={b} 
-            label="Guayaquil · GYE"
-            active={filter === b} 
-            onClick={() => { setFilter(b); setPage(1); }} 
-          />
+        {(["ALL", "UIO", "GYE"] as const).map(b => (
+          <FilterBtn key={b} label={b === "ALL" ? "Todas las sucursales" : b === "UIO" ? "Quito · UIO" : "Guayaquil · GYE"}
+            active={filter === b} onClick={() => { setFilter(b); setPage(1); }} />
         ))}
-      <div className="h-4 w-px bg-gray-200" />
+        <div className="h-4 w-px bg-gray-200" />
         {["ALL", ...ESTADOS].map(e => (
           <FilterBtn key={e} label={e === "ALL" ? "Todos los estados" : e}
             active={estadoFilter === e} onClick={() => { setEstadoFilter(e); setPage(1); }} />
@@ -1660,9 +1600,9 @@ function EnviosScreen({ data, setData, clientes, vehiculosTec, repartidores }: {
             <Select label="Cliente (Cédula)" value={form.cedula_cliente}
               onChange={v => setForm({ ...form, cedula_cliente: v })}
               options={[{ value: "", label: "Seleccionar..." }, ...clientes.map(c => ({ value: c.cedula, label: `${c.nombres} ${c.apellidos}` }))]} required />
-            <Select label="Vehículo (Placa)" value={form.placa}onChange={v => setForm({ ...form, placa: v })}options={[{ value: "", label: "Seleccionar..." }, ...vehiculosTec.map(v => ({ value: v.placa, label: `${v.placa} (${v.capacidad})` }))]} 
-  required 
-/>
+            <Select label="Vehículo (Placa)" value={form.placa}
+              onChange={v => setForm({ ...form, placa: v })}
+              options={[{ value: "", label: "Seleccionar..." }, ...vehiculos.map(v => ({ value: v.placa, label: `${v.placa} — ${v.marca}` }))]} required />
             <div className="col-span-2">
               <Select label="Repartidor" value={form.codigo_unico}
                 onChange={v => setForm({ ...form, codigo_unico: v })}
@@ -1677,8 +1617,8 @@ function EnviosScreen({ data, setData, clientes, vehiculosTec, repartidores }: {
 }
 
 // ── REPORTES ───────────────────────────────────────────────────────────────
-function ReportesScreen({ clientes, vehiculosTec, repartidores, envios, sucursales }: {
-  clientes: Cliente[]; vehiculosTec: VehiculoTec[];
+function ReportesScreen({ clientes, vehiculosId, vehiculosTec, repartidores, envios, sucursales }: {
+  clientes: Cliente[]; vehiculosId: VehiculoId[]; vehiculosTec: VehiculoTec[];
   repartidores: Repartidor[]; envios: Envio[]; sucursales: Sucursal[];
 }) {
   const [activeReport, setActiveReport] = useState<string | null>(null);
@@ -1822,6 +1762,7 @@ export default function App() {
 
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [sucursales, setSucursales] = useState<Sucursal[]>([]);
+  const [vehiculosId, setVehiculosId] = useState<VehiculoId[]>([]);
   const [vehiculosTec, setVehiculosTec] = useState<VehiculoTec[]>([]);
   const [repartidores, setRepartidores] = useState<Repartidor[]>([]);
   const [envios, setEnvios] = useState<Envio[]>([]);
@@ -1832,10 +1773,11 @@ export default function App() {
     cargarRepartidores();
     cargarSucursales();
     cargarVehiculosTecnicos();
+    cargarVehiculosId();
   }, []);
 
 
-  async function cargarClientes() {
+    async function cargarClientes() {
       try {
           const datos = await obtenerClientes();
           setClientes(datos);
@@ -1892,7 +1834,7 @@ export default function App() {
     catch (error) {
         console.error(error);
     }
-    }
+    }2
 
     async function cargarVehiculosTecnicos() {
     try {
@@ -1908,7 +1850,16 @@ export default function App() {
         console.error(error);
     }
     }
-    
+
+      async function cargarVehiculosId() {
+    try {
+      const datos = await obtenerVehiculosIdentificacion();
+      setVehiculosId(datos);
+    } catch (error) {
+      console.error(error);
+    }
+  }
+
   const handleLogin = (u: string) => { setUser(u); setScreen("dashboard"); };
   const handleLogout = () => { setScreen("login"); setUser(""); };
   const toggleBranch = () => setActiveBranch(b => b === "UIO" ? "GYE" : "UIO");
@@ -1917,7 +1868,7 @@ export default function App() {
 
   const SCREEN_LABELS: Record<Screen, string> = {
     login: "Login", dashboard: "Dashboard", clientes: "Clientes",
-    sucursales: "Sucursales",
+    sucursales: "Sucursales", "vehiculos-id": "Vehículo Identificación",
     "vehiculos-tec": "Vehículo Técnico", repartidores: "Repartidores",
     envios: "Envíos", reportes: "Reportes",
   };
@@ -1934,37 +1885,21 @@ export default function App() {
         />
         <main className="flex-1 overflow-y-auto p-5">
           {screen === "dashboard" && (
-            <Dashboard 
-              //activeBranch={activeBranch} 
-              clientes={clientes} 
-              vehiculosCount={vehiculosTec.length} // <-- Cambiado para pasar el contador de vehículos técnicos
-              repartidores={repartidores} 
-              envios={envios} 
-              sucursales={sucursales} 
-            />
+            <Dashboard activeBranch={activeBranch} clientes={clientes} vehiculos={vehiculosId}
+              repartidores={repartidores} envios={envios} sucursales={sucursales} />
           )}
           {screen === "clientes" && <ClientesScreen data={clientes} setData={setClientes} />}
           {screen === "sucursales" && <SucursalesScreen data={sucursales} setData={setSucursales} />}
+          {screen === "vehiculos-id" && <VehiculosIdScreen data={vehiculosId} setData={setVehiculosId} />}
           {screen === "vehiculos-tec" && <VehiculosTecScreen data={vehiculosTec} setData={setVehiculosTec} activeBranch={activeBranch} />}
           {screen === "repartidores" && <RepartidoresScreen data={repartidores} setData={setRepartidores} activeBranch={activeBranch} />}
           {screen === "envios" && (
-            <EnviosScreen 
-              data={envios} 
-              setData={setEnvios}
-              clientes={clientes} 
-              vehiculosTec={vehiculosTec} // <-- Cambiado para usar vehiculosTec
-              repartidores={repartidores} 
-              activeBranch={activeBranch} 
-            />
+            <EnviosScreen data={envios} setData={setEnvios}
+              clientes={clientes} vehiculos={vehiculosId} repartidores={repartidores} activeBranch={activeBranch} />
           )}
           {screen === "reportes" && (
-            <ReportesScreen 
-              clientes={clientes} 
-              vehiculosTec={vehiculosTec} // <-- Eliminado vehiculosId de aquí
-              repartidores={repartidores} 
-              envios={envios} 
-              sucursales={sucursales} 
-            />
+            <ReportesScreen clientes={clientes} vehiculosId={vehiculosId} vehiculosTec={vehiculosTec}
+              repartidores={repartidores} envios={envios} sucursales={sucursales} />
           )}
         </main>
       </div>

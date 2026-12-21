@@ -5,6 +5,9 @@ operación en dos nodos: **Quito (UIO)** y **Guayaquil (GYE)**. La aplicación p
 clientes, sucursales, vehículos técnicos, repartidores y envíos, y demuestra sobre un caso real
 las técnicas de **replicación y fragmentación** de una base de datos distribuida.
 
+> **Rama `UIO`** · Configuración funcional del nodo Quito. La API (`server.js`) apunta a la base
+> de datos `Quito` y opera sobre las vistas particionadas (`vw_*`) y la tabla `Vehiculo_Identificacion`.
+
 ![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-5.7-3178C6?logo=typescript&logoColor=white)
 ![Vite](https://img.shields.io/badge/Vite-6-646CFF?logo=vite&logoColor=white)
@@ -19,7 +22,7 @@ las técnicas de **replicación y fragmentación** de una base de datos distribu
 DobleJJ Corporation opera desde dos sucursales distribuidas. Este prototipo implementa:
 
 - **Interfaz web administrativa** con dashboard, módulos CRUD y reportes por fragmento.
-- **API REST** que expone las operaciones sobre la base de datos del nodo Guayaquil.
+- **API REST** que expone las operaciones sobre la base de datos del nodo Quito (UIO).
 - **Modelo de datos distribuido** que combina replicación total, fragmentación horizontal,
   fragmentación mixta y fragmentación derivada.
 
@@ -33,6 +36,7 @@ DobleJJ Corporation opera desde dos sucursales distribuidas. Este prototipo impl
 | Clientes | Registro y administración de clientes | Replicación |
 | Sucursales | Catálogo de sucursales (código IATA / ciudad) | Replicación |
 | Vehículo Técnico | Flota de vehículos técnicos por sucursal | Fragmentación mixta |
+| Vehículo Identificación | Identificación de vehículos del nodo Quito | Tabla directa |
 | Repartidores | Personal de reparto por sucursal | Fragmentación horizontal |
 | Envíos | Paquetes, destino, cliente, vehículo y repartidor asignado | Fragmentación derivada |
 | Reportes | Vista previa por fragmento con exportación e impresión | — |
@@ -43,27 +47,28 @@ El acceso a la aplicación se realiza mediante una pantalla de inicio de sesión
 
 ```
 ┌──────────────────────┐      HTTP (REST)       ┌──────────────────────┐       TDS        ┌──────────────────────┐
-│ Frontend React/Vite  │ ─────────────────────▶ │ API Express (Node)   │ ───────────────▶ │  SQL Server (GYE)    │
+│ Frontend React/Vite  │ ─────────────────────▶ │ API Express (Node)   │ ───────────────▶ │  SQL Server (UIO)    │
 └──────────────────────┘                        └──────────────────────┘                  └──────────────────────┘
 ```
 
 - Frontend: `http://localhost:5173`
 - API: `http://localhost:5000`
-- Base de datos: nodo Guayaquil (GYE)
+- Base de datos: nodo Quito (UIO)
 
 La interfaz consume la API a través de los servicios de `src/app/services/`, que centralizan las
-llamadas a cada recurso. La API traduce cada operación a sentencias SQL sobre las tablas del nodo
-Guayaquil y devuelve los resultados en JSON.
+llamadas a cada recurso. La API traduce cada operación a sentencias SQL sobre las vistas y tablas
+del nodo Quito y devuelve los resultados en JSON.
 
 ### Modelo distribuido
 
-| Entidad | Tabla en el nodo GYE | Técnica |
+| Entidad | Objeto en el nodo UIO | Técnica |
 | --- | --- | --- |
 | Cliente | `dbo.Cliente` | Replicación total |
 | Sucursal | `dbo.Sucursal` | Replicación total |
-| Repartidor | `dbo.Repartidor_GYE` | Fragmentación horizontal |
-| Vehículo técnico | `dbo.Vehiculo_Tecnico_GYE` | Fragmentación mixta |
-| Envío | `dbo.Envio_GYE` | Fragmentación derivada |
+| Repartidor | `dbo.vw_Repartidor` | Fragmentación horizontal |
+| Vehículo técnico | `dbo.vw_Vehiculo_Tecnico` | Fragmentación mixta |
+| Vehículo identificación | `dbo.Vehiculo_Identificacion` | Tabla directa |
+| Envío | `dbo.vw_Envio` | Fragmentación derivada |
 
 ## Tecnologías
 
@@ -191,7 +196,7 @@ Los archivos generados se publican en `dist/`.
 
 - Es un **prototipo académico**: la autenticación es simulada en el cliente y las credenciales de
   la base de datos están en el código.
-- El frontend actualmente consume únicamente el nodo Guayaquil (GYE); la noción de sucursal UIO
+- El frontend actualmente consume únicamente el nodo Quito (UIO); la noción de sucursal GYE
   se conserva para los reportes por fragmento.
 - No está pensado para despliegues productivos sin antes: autenticación real (JWT/sesiones),
   gestión de secretos, validación de datos y control de permisos.
