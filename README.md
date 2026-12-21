@@ -19,7 +19,7 @@ las técnicas de **replicación y fragmentación** de una base de datos distribu
 DobleJJ Corporation opera desde dos sucursales distribuidas. Este prototipo implementa:
 
 - **Interfaz web administrativa** con dashboard, módulos CRUD y reportes por fragmento.
-- **API REST** que expone las operaciones sobre la base de datos del nodo Guayaquil.
+- **API REST** que expone las operaciones sobre la base de datos (nodo configurable por entorno).
 - **Modelo de datos distribuido** que combina replicación total, fragmentación horizontal,
   fragmentación mixta y fragmentación derivada.
 
@@ -33,37 +33,50 @@ DobleJJ Corporation opera desde dos sucursales distribuidas. Este prototipo impl
 | Clientes | Registro y administración de clientes | Replicación |
 | Sucursales | Catálogo de sucursales (código IATA / ciudad) | Replicación |
 | Vehículo Técnico | Flota de vehículos técnicos por sucursal | Fragmentación mixta |
+| Vehículo Identificación | Identificación de vehículos (solo nodo UIO) | Tabla directa |
 | Repartidores | Personal de reparto por sucursal | Fragmentación horizontal |
 | Envíos | Paquetes, destino, cliente, vehículo y repartidor asignado | Fragmentación derivada |
 | Reportes | Vista previa por fragmento con exportación e impresión | — |
 
 El acceso a la aplicación se realiza mediante una pantalla de inicio de sesión.
 
+## Ramas del repositorio
+
+| Rama | Rol | Configuración de la API |
+| --- | --- | --- |
+| `main` | Presentación del proyecto | Valores por defecto (`.env`) |
+| `GYE` | Nodo Guayaquil funcional | Base de datos `Guayaquil`, tablas `*_GYE` |
+| `UIO` | Nodo Quito funcional | Base de datos `Quito`, vistas particionadas `vw_*` |
+
+Las ramas `GYE` y `UIO` contienen la configuración funcional de cada nodo de forma independiente.
+`main` es una versión de exhibición: muestra el proyecto completo con valores por defecto.
+
 ## Arquitectura
 
 ```
 ┌──────────────────────┐      HTTP (REST)       ┌──────────────────────┐       TDS        ┌──────────────────────┐
-│ Frontend React/Vite  │ ─────────────────────▶ │ API Express (Node)   │ ───────────────▶ │  SQL Server (GYE)    │
+│ Frontend React/Vite  │ ─────────────────────▶ │ API Express (Node)   │ ───────────────▶ │ SQL Server (UIO/GYE) │
 └──────────────────────┘                        └──────────────────────┘                  └──────────────────────┘
 ```
 
 - Frontend: `http://localhost:5173`
 - API: `http://localhost:5000`
-- Base de datos: nodo Guayaquil (GYE)
+- Base de datos: nodo configurable (`DB_NAME`, por defecto `Guayaquil`)
 
 La interfaz consume la API a través de los servicios de `src/app/services/`, que centralizan las
-llamadas a cada recurso. La API traduce cada operación a sentencias SQL sobre las tablas del nodo
-Guayaquil y devuelve los resultados en JSON.
+llamadas a cada recurso. La API traduce cada operación a sentencias SQL sobre las tablas y vistas
+del nodo configurado y devuelve los resultados en JSON.
 
 ### Modelo distribuido
 
-| Entidad | Tabla en el nodo GYE | Técnica |
-| --- | --- | --- |
-| Cliente | `dbo.Cliente` | Replicación total |
-| Sucursal | `dbo.Sucursal` | Replicación total |
-| Repartidor | `dbo.Repartidor_GYE` | Fragmentación horizontal |
-| Vehículo técnico | `dbo.Vehiculo_Tecnico_GYE` | Fragmentación mixta |
-| Envío | `dbo.Envio_GYE` | Fragmentación derivada |
+| Entidad | Nodo GYE | Nodo UIO | Técnica |
+| --- | --- | --- | --- |
+| Cliente | `dbo.Cliente` | `dbo.Cliente` | Replicación total |
+| Sucursal | `dbo.Sucursal` | `dbo.Sucursal` | Replicación total |
+| Repartidor | `dbo.Repartidor_GYE` | `dbo.vw_Repartidor` | Fragmentación horizontal |
+| Vehículo técnico | `dbo.Vehiculo_Tecnico_GYE` | `dbo.vw_Vehiculo_Tecnico` | Fragmentación mixta |
+| Vehículo identificación | — | `dbo.Vehiculo_Identificacion` | Tabla directa |
+| Envío | `dbo.Envio_GYE` | `dbo.vw_Envio` | Fragmentación derivada |
 
 ## Tecnologías
 
@@ -123,21 +136,23 @@ Prototipo/
 
 2. **Configurar la conexión a la base de datos**
 
-   Edita `dbConfig` al inicio de `server.js` con los datos de tu servidor SQL Server:
+   La API lee la configuración de variables de entorno. Copia el archivo de ejemplo y ajusta
+   los valores de tu servidor SQL Server:
 
-   ```js
-   const dbConfig = {
-     user: "<usuario>",
-     password: "<contraseña>",
-     server: "<host-o-ip>",
-     database: "<base-de-datos>",
-     port: 1433,
-     options: { encrypt: false, trustServerCertificate: true }
-   };
+   ```bash
+   cp .env.example .env
    ```
 
-   > Se recomienda mover estas credenciales a variables de entorno (`.env`) en lugar de
-   > dejarlas en el código fuente.
+   ```env
+   DB_USER=sa
+   DB_PASSWORD=
+   DB_SERVER=localhost
+   DB_PORT=1433
+   DB_NAME=Guayaquil
+   ```
+
+   Si no existe `.env`, la API usa los valores por defecto mostrados arriba. Para la
+   configuración funcional de cada nodo usa las ramas `GYE` (`Guayaquil`) o `UIO` (`Quito`).
 
 3. **Levantar la API** (puerto 5000 por defecto)
 
@@ -152,6 +167,9 @@ Prototipo/
    ```
 
    La aplicación queda disponible en `http://localhost:5173`.
+
+   > Para operar un nodo específico, cambia antes a su rama: `git checkout GYE` o
+   > `git checkout UIO`. Cada una tiene la configuración funcional de su nodo.
 
 ### Credenciales de acceso (prototipo)
 
@@ -191,8 +209,8 @@ Los archivos generados se publican en `dist/`.
 
 - Es un **prototipo académico**: la autenticación es simulada en el cliente y las credenciales de
   la base de datos están en el código.
-- El frontend actualmente consume únicamente el nodo Guayaquil (GYE); la noción de sucursal UIO
-  se conserva para los reportes por fragmento.
+- La rama `main` es de **presentación**: usa valores por defecto y la interfaz del nodo Guayaquil.
+  Para operar un nodo usa las ramas `GYE` o `UIO`, que tienen su configuración funcional.
 - No está pensado para despliegues productivos sin antes: autenticación real (JWT/sesiones),
   gestión de secretos, validación de datos y control de permisos.
 

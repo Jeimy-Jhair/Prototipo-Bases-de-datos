@@ -1,4 +1,5 @@
 // server.js
+import 'dotenv/config';
 import express from 'express';
 import sql from 'mssql';
 import cors from 'cors';
@@ -7,17 +8,18 @@ const app = express();
 app.use(cors());
 app.use(express.json());
 
-// Configuración de conexión a SQL Server
+// Configuración de conexión a SQL Server (valores por defecto)
+// La configuración funcional de cada nodo vive en las ramas GYE y UIO.
 const dbConfig = {
-    user: 'sa',
-    password: 'Jeimy13', // Reemplaza con la contraseña que le pusiste al sa
-    server: '10.245.144.186', // O el nombre/IP de tu máquina
-    database: 'Guayaquil', // Reemplaza con tu base de datos de Guayaquil
+    user: process.env.DB_USER || 'sa',
+    password: process.env.DB_PASSWORD || '',
+    server: process.env.DB_SERVER || 'localhost',
+    database: process.env.DB_NAME || 'Guayaquil', // "Quito" para el nodo UIO
     options: {
-        encrypt: false, // Ponlo en true si usas Azure o certificados de seguridad SSL
-        trustServerCertificate: true, // Crucial para entornos locales
+        encrypt: false,
+        trustServerCertificate: true,
     },
-    port: 1433
+    port: Number(process.env.DB_PORT) || 1433
 };
 
 // Intentar conectar a la base de datos al iniciar
